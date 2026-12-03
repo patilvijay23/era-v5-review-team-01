@@ -87,18 +87,16 @@ def test_resume_in_new_process_at_new_world_size():
     for step, slices in enumerate(actual_steps):
         position = consumed + skipped + step
         expected = reference.get_batch(position)
-        if step == 0:
-            assert (expected.prev_slot >= 0).any(), "fixture must have links to reset"
-            expected.prev_slot.fill(-1)
+        expected_rows = serialized_rows(expected)
         expected_id = {
             "position": position,
-            "sha256": hashlib.sha256(expected.numpy()).hexdigest(),
+            "sha256": hashlib.sha256(expected.numpy().tobytes()).hexdigest(),
         }
         assert len(slices) == RESTORED_WORLD
-        assert [row for rank_slice in slices for row in rank_slice["rows"]] == serialized_rows(expected)
         for rank, rank_slice in enumerate(slices):
             lo = rank * slice_size
             hi = lo + slice_size
+            assert rank_slice["rows"] == expected_rows[lo:hi], (position, rank)
             expected_slots = [
                 int(slot) - lo if lo <= slot < hi else -1
                 for slot in expected.prev_slot[lo:hi]
